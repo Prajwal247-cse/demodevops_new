@@ -77,22 +77,17 @@ docker_test:
 
 deploy:
   stage: deploy
-  image: docker:latest
-  services:
-    - docker:dind
+  image: alpine:latest  # Fixed: was "alphine"
   before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin $CI_REGISTRY
+    - apk add --no-cache openssh-client  # Fixed: was missing space after "-"
+    - echo "$SERVER_SSH_KEY" | tr -d '\r' > key.pem  # Fixed: variable name
+    - chmod 600 key.pem  # Fixed: was "key,pem"
   script:
-    # Pull the tested image from registry instead of rebuilding
-    - docker pull $IMAGE_TAG
-    - docker tag $IMAGE_TAG userdetails:latest
-    # Stop and remove existing container
-    - docker stop userdetails || true
-    - docker rm userdetails || true
-    # Run the new container
-    - docker run -d --name userdetails -p 8001:8001 --restart unless-stopped userdetails:latest
-    - echo "Application deployed successfully"
-    - docker ps | grep userdetails
+    - |
+      ssh -o StrictHostKeyChecking=no -i key.pem $SERVER_USER@$SERVER_HOST "
+        cd /home/ubuntu/app &&
+        ./deploy.sh
+      "
   only:
     - main
   needs:
